@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhotoBooth Pro</title>
+<style>
+:root{
+--bg1:#667eea;
+--bg2:#764ba2;
+--bg3:#ff6ec4;
+--text:#ffffff;
+--card:rgba(255,255,255,.18);
+}
+body.dark{
+--bg1:#0f172a;
+--bg2:#111827;
+--bg3:#1e293b;
+--text:#ffffff;
+--card:rgba(30,41,59,.8);
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI,sans-serif}
+body{
+min-height:100vh;
+padding:20px;
+display:flex;
+flex-direction:column;
+align-items:center;
+background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));
+background-size:400% 400%;
+animation:bgMove 10s ease infinite;
+color:var(--text);
+}
+@keyframes bgMove{
+0%{background-position:0% 50%}
+50%{background-position:100% 50%}
+100%{background-position:0% 50%}
+}
+h1{margin-bottom:20px}
+.container{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+video,canvas{
+width:420px;height:320px;border-radius:20px;
+border:2px solid rgba(255,255,255,.3);
+background:var(--card);
+backdrop-filter:blur(10px);
+}
+.controls{
+margin:20px 0;
+display:flex;
+gap:10px;
+flex-wrap:wrap;
+justify-content:center;
+}
+button,select{
+padding:12px 18px;
+border:none;
+border-radius:30px;
+font-weight:bold;
+cursor:pointer;
+}
+button{
+color:white;
+background:linear-gradient(45deg,#ff00ff,#00cfff);
+}
+.gallery{
+width:100%;
+max-width:1200px;
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+gap:15px;
+}
+.photo-item{
+background:var(--card);
+padding:10px;
+border-radius:15px;
+}
+.photo-item img{width:100%;border-radius:10px}
+.actions{
+margin-top:10px;
+display:flex;
+justify-content:center;
+gap:10px;
+}
+#countdown{
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+font-size:120px;
+font-weight:bold;
+z-index:1000;
+}
+#flash{
+position:fixed;
+inset:0;
+background:white;
+opacity:0;
+pointer-events:none;
+transition:.2s;
+}
+.heart{
+position:fixed;
+bottom:0;
+font-size:30px;
+animation:fly 3s linear forwards;
+}
+@keyframes fly{
+from{transform:translateY(0);opacity:1}
+to{transform:translateY(-500px);opacity:0}
+}
+</style>
+</head>
+<body>
+
+<h1>📸 PhotoBooth Pro</h1>
+
+<div class="container">
+<video id="video" autoplay></video>
+<canvas id="canvas" width="420" height="320"></canvas>
+</div>
+
+<div class="controls">
+<button onclick="takePhoto()">📸 Chụp Ảnh</button>
+<button onclick="downloadSelected()">⬇️ Tải Ảnh</button>
+<button id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
+
+<select id="filter">
+<option value="none">Normal</option>
+<option value="grayscale(100%)">B&W</option>
+<option value="sepia(100%)">Vintage</option>
+<option value="contrast(150%)">HDR</option>
+<option value="saturate(200%)">Vivid</option>
+</select>
+</div>
+
+<h3>Ảnh đã chọn: <span id="selectedCount">0</span></h3>
+
+<div id="countdown"></div>
+<div id="flash"></div>
+
+<div class="gallery" id="gallery"></div>
+
+<script>
+const video=document.getElementById("video");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+navigator.mediaDevices.getUserMedia({video:true})
+.then(stream=>video.srcObject=stream)
+.catch(()=>alert("Không truy cập được camera"));
+
+document.getElementById("filter").addEventListener("change",e=>{
+video.style.filter=e.target.value;
+});
+
+async function takePhoto(){
+const cd=document.getElementById("countdown");
+
+for(let i=3;i>0;i--){
+cd.innerText=i;
+await new Promise(r=>setTimeout(r,1000));
+}
+cd.innerText="";
+
+const flash=document.getElementById("flash");
+flash.style.opacity="1";
+setTimeout(()=>flash.style.opacity="0",150);
+
+ctx.filter=video.style.filter;
+ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+addPhoto(canvas.toDataURL("image/png"));
+
+for(let i=0;i<10;i++) createHeart();
+}
+
+function addPhoto(src){
+const item=document.createElement("div");
+item.className="photo-item";
+
+item.innerHTML=`
+<img src="${src}">
+<div class="actions">
+<input type="checkbox" onchange="updateCount()">
+<button onclick="this.closest('.photo-item').remove();updateCount();">🗑️</button>
+</div>`;
+
+document.getElementById("gallery").prepend(item);
+}
+
+function updateCount(){
+document.getElementById("selectedCount").innerText=
+document.querySelectorAll('input[type="checkbox"]:checked').length;
+}
+
+function downloadSelected(){
+document.querySelectorAll('input[type="checkbox"]:checked').forEach((cb,i)=>{
+const img=cb.closest('.photo-item').querySelector('img');
+const a=document.createElement('a');
+a.href=img.src;
+a.download='photo_'+(i+1)+'.png';
+a.click();
+});
+}
+
+function createHeart(){
+const h=document.createElement("div");
+h.className="heart";
+h.innerHTML="💖";
+h.style.left=Math.random()*100+"vw";
+document.body.appendChild(h);
+setTimeout(()=>h.remove(),3000);
+}
+
+function toggleTheme(){
+document.body.classList.toggle("dark");
+const btn=document.getElementById("themeBtn");
+
+if(document.body.classList.contains("dark")){
+btn.innerHTML="☀️ Light Mode";
+}else{
+btn.innerHTML="🌙 Dark Mode";
+}
+}
+</script>
+
+</body>
+</html>
